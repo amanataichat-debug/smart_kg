@@ -296,13 +296,17 @@ export function Hero({ title, text, whatsapp, stats, brands, productCount }: Pro
 
             {/* 3D camera */}
             <div className="relative row-start-1 lg:col-span-7 lg:col-start-6 lg:row-start-1">
-              <div className={clsx('absolute inset-0 transition-opacity duration-700', ready3d ? 'opacity-0' : 'opacity-100')}>
+              <div className={clsx('absolute inset-0 transition-opacity duration-300', ready3d ? 'opacity-0' : 'opacity-100')}>
                 <CameraPoster night={night} />
               </div>
               {show3d && (
                 <SceneBoundary>
                   <CameraScene
-                    className={clsx('absolute inset-0 transition-opacity duration-700 lg:-inset-x-12', ready3d ? 'opacity-100' : 'opacity-0')}
+                    className={clsx(
+                      'absolute inset-0 transition-opacity lg:-inset-x-12',
+                      // the drawing leaves first, then the model appears: never two cameras at once
+                      ready3d ? 'opacity-100 delay-300 duration-500' : 'opacity-0 duration-0',
+                    )}
                     night={night}
                     onReady={() => setReady3d(true)}
                   />
