@@ -7,28 +7,152 @@ import { useMediaQuery } from '@/lib/useMediaQuery'
 
 type Pointer = { x: number; y: number; active: boolean; lastMove: number }
 
-/** Bullet-camera profile, revolved around its axis (r, y). */
-function useBodyGeometry() {
+/** Revolve an (r, z) profile around the camera axis (+Z). */
+function lathe(points: [number, number][], segments = 72) {
+  const g = new THREE.LatheGeometry(
+    points.map(([r, y]) => new THREE.Vector2(r, y)),
+    segments,
+  )
+  g.rotateX(Math.PI / 2)
+  return g
+}
+
+/** Revolve an (r, y) profile around the vertical axis (mount parts). */
+function latheY(points: [number, number][], segments = 64) {
+  return new THREE.LatheGeometry(
+    points.map(([r, y]) => new THREE.Vector2(r, y)),
+    segments,
+  )
+}
+
+function roundedRect(w: number, h: number, r: number) {
+  const s = new THREE.Shape()
+  const x = -w / 2
+  const y = -h / 2
+  s.moveTo(x + r, y)
+  s.lineTo(x + w - r, y)
+  s.quadraticCurveTo(x + w, y, x + w, y + r)
+  s.lineTo(x + w, y + h - r)
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h)
+  s.lineTo(x + r, y + h)
+  s.quadraticCurveTo(x, y + h, x, y + h - r)
+  s.lineTo(x, y + r)
+  s.quadraticCurveTo(x, y, x + r, y)
+  return s
+}
+
+/** All geometry of a modern outdoor bullet camera, built once. */
+function useGeometry() {
   return useMemo(() => {
-    const pts = [
-      [0, -1.32],
-      [0.3, -1.3],
-      [0.5, -1.22],
-      [0.6, -1.08],
-      [0.63, -0.9],
-      [0.63, 1.06],
-      [0.615, 1.18],
-      [0.58, 1.24],
-      [0.52, 1.27],
-      [0, 1.27],
-    ].map(([r, y]) => new THREE.Vector2(r, y))
-    const g = new THREE.LatheGeometry(pts, 72)
-    g.rotateX(Math.PI / 2) // axis → +Z
-    return g
+    // housing: rounded rear cap, a seam groove, straight barrel, chamfered front
+    const body = lathe([
+      [0, -1.3],
+      [0.2, -1.292],
+      [0.35, -1.262],
+      [0.46, -1.21],
+      [0.54, -1.14],
+      [0.585, -1.06],
+      [0.6, -0.98],
+      [0.6, -0.935],
+      [0.584, -0.928],
+      [0.584, -0.906],
+      [0.6, -0.9],
+      [0.6, 1.02],
+      [0.596, 1.06],
+      [0.584, 1.09],
+      [0.56, 1.108],
+      [0.5, 1.115],
+      [0, 1.115],
+    ])
+    // dark front bezel with a soft rounded lip
+    const bezel = lathe([
+      [0.548, 1.1],
+      [0.556, 1.13],
+      [0.548, 1.158],
+      [0.522, 1.172],
+      [0.496, 1.168],
+      [0.488, 1.15],
+    ])
+    // lens barrel and its glass
+    const barrel = lathe(
+      [
+        [0.262, 1.148],
+        [0.268, 1.178],
+        [0.258, 1.196],
+        [0.214, 1.202],
+        [0.2, 1.19],
+        [0.196, 1.16],
+      ],
+      56,
+    )
+    // sunshield: a curved shell with real thickness, open at the bottom, overhanging the front
+    const sector = new THREE.Shape()
+    const a0 = THREE.MathUtils.degToRad(-14)
+    const a1 = THREE.MathUtils.degToRad(194)
+    sector.absarc(0, 0, 0.668, a0, a1, false)
+    sector.absarc(0, 0, 0.628, a1, a0, true)
+    const shield = new THREE.ExtrudeGeometry(sector, {
+      depth: 2.42,
+      bevelEnabled: true,
+      bevelThickness: 0.018,
+      bevelSize: 0.014,
+      bevelSegments: 4,
+      curveSegments: 64,
+    })
+    // saddle that joins the shield to the ball joint
+    const saddle = latheY([
+      [0, 0.64],
+      [0.27, 0.64],
+      [0.275, 0.665],
+      [0.24, 0.7],
+      [0.175, 0.74],
+      [0.152, 0.8],
+      [0.15, 1.0],
+      [0, 1.0],
+    ])
+    // ceiling plate and stem
+    const plate = latheY([
+      [0, 2.04],
+      [0.86, 2.04],
+      [0.93, 2.06],
+      [0.955, 2.1],
+      [0.955, 2.16],
+      [0.92, 2.2],
+      [0, 2.2],
+    ])
+    const stem = latheY([
+      [0.125, 0.2],
+      [0.135, 0.3],
+      [0.14, 1.66],
+      [0.16, 1.8],
+      [0.24, 1.94],
+      [0.3, 2.04],
+    ])
+    const irPanel = new THREE.ShapeGeometry(roundedRect(0.15, 0.3, 0.05), 6)
+    return { body, bezel, barrel, shield, saddle, plate, stem, irPanel }
   }, [])
 }
 
-/** Soft round glow used for the IR halo around the lens at night. */
+/** Small logo decal for the side of the sunshield. */
+function useDecal() {
+  return useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 512
+    c.height = 96
+    const g = c.getContext('2d')!
+    g.clearRect(0, 0, c.width, c.height)
+    g.fillStyle = '#7d8793'
+    g.font = '600 60px system-ui, -apple-system, "Segoe UI", sans-serif'
+    g.textBaseline = 'middle'
+    g.fillText('Smart KG', 8, 50)
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 4
+    return t
+  }, [])
+}
+
+/** Soft round glow used for the IR halo around the illuminators at night. */
 function useGlowTexture() {
   return useMemo(() => {
     const c = document.createElement('canvas')
@@ -47,6 +171,12 @@ function useGlowTexture() {
   }, [])
 }
 
+const IR_X = 0.345
+const IR_LEDS: [number, number][] = [-0.09, 0, 0.09].flatMap((y) => [
+  [-0.036, y] as [number, number],
+  [0.036, y] as [number, number],
+])
+
 function CameraModel({
   pointer,
   reduced,
@@ -64,44 +194,46 @@ function CameraModel({
   const fill = useRef<THREE.DirectionalLight>(null)
   const rim = useRef<THREE.DirectionalLight>(null)
   const head = useRef<THREE.Group>(null)
-  const halo = useRef<THREE.Sprite>(null)
+  const halos = useRef<THREE.Group>(null)
   const nightMix = useRef(0)
   const switchedAt = useRef(-10)
   const wasNight = useRef(night)
   const glow = useGlowTexture()
+  const decal = useDecal()
   const lensRing = useRef<THREE.Mesh>(null)
   const firstLed = useRef<THREE.Mesh>(null)
-  const body = useBodyGeometry()
+  const geo = useGeometry()
   const start = useRef<number | null>(null)
   const yaw = useRef(-0.35)
   const pitch = useRef(0.12)
 
-  const housing = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        color: '#f3f5f7',
-        roughness: 0.32,
+  const mats = useMemo(
+    () => ({
+      housing: new THREE.MeshPhysicalMaterial({
+        color: '#f1f3f5',
+        roughness: 0.36,
         metalness: 0,
-        clearcoat: 0.7,
-        clearcoatRoughness: 0.18,
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.22,
       }),
-    [],
-  )
-  const glass = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        color: '#04070c',
-        roughness: 0.06,
-        metalness: 0.1,
+      graphite: new THREE.MeshPhysicalMaterial({
+        color: '#232a33',
+        roughness: 0.34,
+        metalness: 0.25,
+        clearcoat: 0.4,
+      }),
+      glass: new THREE.MeshPhysicalMaterial({
+        color: '#05080d',
+        roughness: 0.04,
+        metalness: 0.15,
         clearcoat: 1,
         clearcoatRoughness: 0.02,
+        envMapIntensity: 1.6,
       }),
-    [],
-  )
-  const lens = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        color: '#0a1022',
+      metal: new THREE.MeshStandardMaterial({ color: '#30363f', roughness: 0.26, metalness: 0.85 }),
+      ring: new THREE.MeshStandardMaterial({ color: '#59616d', roughness: 0.3, metalness: 0.8 }),
+      lens: new THREE.MeshPhysicalMaterial({
+        color: '#0b1226',
         roughness: 0.02,
         metalness: 0.3,
         clearcoat: 1,
@@ -109,30 +241,29 @@ function CameraModel({
         iridescenceIOR: 1.7,
         iridescenceThicknessRange: [180, 720],
       }),
-    [],
-  )
-  const led = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: '#3a1216',
-        emissive: '#c4141c',
-        emissiveIntensity: 0.3,
-        roughness: 0.4,
+      pupil: new THREE.MeshStandardMaterial({ color: '#020306', roughness: 0.6 }),
+      panel: new THREE.MeshPhysicalMaterial({
+        color: '#1a0c10',
+        roughness: 0.12,
+        clearcoat: 1,
+        clearcoatRoughness: 0.05,
       }),
-    [],
-  )
-  const dark = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#1a2230', roughness: 0.5, metalness: 0.4 }),
-    [],
-  )
-
-  const ledPositions = useMemo(
-    () =>
-      Array.from({ length: 14 }, (_, i) => {
-        const a = (i / 14) * Math.PI * 2
-        return [Math.cos(a) * 0.43, Math.sin(a) * 0.43] as const
+      led: new THREE.MeshStandardMaterial({
+        color: '#1c0a0d',
+        emissive: '#c8121c',
+        emissiveIntensity: 0.1,
+        roughness: 0.22,
       }),
-    [],
+      sensor: new THREE.MeshStandardMaterial({ color: '#3a4250', roughness: 0.3 }),
+      decal: new THREE.MeshStandardMaterial({
+        map: decal,
+        transparent: true,
+        roughness: 0.5,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+      }),
+    }),
+    [decal],
   )
 
   useFrame((state, dt) => {
@@ -149,9 +280,9 @@ function CameraModel({
     const n = nightMix.current
     const sinceSwitch = t - switchedAt.current
     const click = !reduced && sinceSwitch < 0.35 ? (Math.sin(sinceSwitch * 90) > 0 ? 0.35 : 1) : 1
-    if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(0.35, 0.08, n) * click
-    if (key.current) key.current.intensity = THREE.MathUtils.lerp(1.6, 0.35, n) * click
-    if (fill.current) fill.current.intensity = THREE.MathUtils.lerp(0.35, 0.05, n)
+    if (ambient.current) ambient.current.intensity = THREE.MathUtils.lerp(0.3, 0.08, n) * click
+    if (key.current) key.current.intensity = THREE.MathUtils.lerp(1.5, 0.35, n) * click
+    if (fill.current) fill.current.intensity = THREE.MathUtils.lerp(0.4, 0.05, n)
     if (rim.current) rim.current.intensity = THREE.MathUtils.lerp(0, 3.2, n)
     const scene = root.current?.parent
     if (scene instanceof THREE.Scene)
@@ -182,87 +313,103 @@ function CameraModel({
     }
     // IR power-on flicker, then a faint steady glow
     const flicker =
-      since < 1.4 ? (Math.sin(since * 38) > 0.2 ? 2.2 : 0.05) : 0.32 + Math.sin(t * 2) * 0.04
+      since < 1.4 ? (Math.sin(since * 38) > 0.2 ? 2.2 : 0.04) : 0.1 + Math.sin(t * 2) * 0.03
     // all LEDs share one material, so updating it through the first LED lights them all
     const ledMat = firstLed.current?.material as THREE.MeshStandardMaterial | undefined
-    const nightGlow = 2.6 + Math.sin(t * 3.1) * 0.25
+    const nightGlow = 2.8 + Math.sin(t * 3.1) * 0.25
     if (ledMat)
-      ledMat.emissiveIntensity = THREE.MathUtils.lerp(reduced ? 0.32 : flicker, nightGlow, n)
-    if (halo.current) {
-      const mat = halo.current.material as THREE.SpriteMaterial
-      mat.opacity = n * (0.85 + Math.sin(t * 3.1) * 0.08)
-      halo.current.visible = n > 0.01
+      ledMat.emissiveIntensity = THREE.MathUtils.lerp(reduced ? 0.1 : flicker, nightGlow, n)
+    if (halos.current) {
+      halos.current.visible = n > 0.01
+      for (const s of halos.current.children)
+        ((s as THREE.Sprite).material as THREE.SpriteMaterial).opacity =
+          n * (0.8 + Math.sin(t * 3.1) * 0.08)
     }
     if (lensRing.current) lensRing.current.rotation.z = Math.sin(t * 0.6) * 0.4
   })
 
   return (
     <group ref={root}>
-      <ambientLight ref={ambient} intensity={0.35} />
-      <directionalLight ref={key} position={[4, 6, 6]} intensity={1.6} />
-      <directionalLight ref={fill} position={[-6, -2, 3]} intensity={0.35} color="#cfd8e6" />
+      <ambientLight ref={ambient} intensity={0.3} />
+      <directionalLight ref={key} position={[4, 6, 6]} intensity={1.5} />
+      <directionalLight ref={fill} position={[-6, -2, 3]} intensity={0.4} color="#cfd8e6" />
       {/* cool moonlight rim that outlines the white housing against the night background */}
       <directionalLight ref={rim} position={[-5, 4, -4]} intensity={0} color="#8fb4ff" />
-      <group position={[0.15, 0.35, 0]} scale={1.08}>
-        {/* ceiling bracket */}
-        <mesh material={housing} position={[0, 3.25, 0]}>
-          <cylinderGeometry args={[0.95, 0.95, 0.16, 64]} />
-        </mesh>
-        <mesh material={housing} position={[0, 2.25, 0]}>
-          <cylinderGeometry args={[0.17, 0.22, 1.9, 32]} />
-        </mesh>
-        <mesh material={housing} position={[0, 1.12, 0]}>
-          <sphereGeometry args={[0.34, 48, 32]} />
-        </mesh>
+      <group position={[0.15, 0.45, 0]} scale={1.08}>
+        {/* ceiling mount: plate, stem and the ball joint with its locking ring */}
+        <group position={[0, 1.12, 0]}>
+          <mesh geometry={geo.plate} material={mats.housing} />
+          <mesh geometry={geo.stem} material={mats.housing} />
+          <mesh material={mats.housing}>
+            <sphereGeometry args={[0.3, 48, 32]} />
+          </mesh>
+          <mesh material={mats.housing} position={[0, 0.17, 0]} rotation-x={Math.PI / 2}>
+            <torusGeometry args={[0.235, 0.05, 20, 64]} />
+          </mesh>
+        </group>
 
         <group ref={head} position={[0, 1.12, 0]} rotation-order="YXZ">
-          <mesh material={housing} position={[0, -0.36, 0]}>
-            <cylinderGeometry args={[0.15, 0.17, 0.5, 24]} />
-          </mesh>
-          <group position={[0, -0.82, 0.2]}>
-            <mesh geometry={body} material={housing} />
-            {/* sunshield */}
-            <mesh material={housing} position={[0, 0.02, 0.18]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry
-                args={[0.7, 0.7, 2.95, 72, 1, true, Math.PI * 0.4, Math.PI * 1.2]}
-              />
+          <group position={[0, -1.0, 0.2]}>
+            <mesh geometry={geo.saddle} material={mats.housing} position={[0, 0, -0.12]} />
+            <mesh geometry={geo.body} material={mats.housing} />
+            <mesh geometry={geo.shield} material={mats.housing} position={[0, 0, -0.94]} />
+            {/* logo on both sides of the shield */}
+            <mesh material={mats.decal} position={[0.689, 0.02, 0.15]} rotation-y={Math.PI / 2}>
+              <planeGeometry args={[0.6, 0.1125]} />
             </mesh>
-            {/* front glass */}
-            <mesh material={glass} position={[0, 0, 1.275]}>
-              <circleGeometry args={[0.55, 64]} />
+            <mesh material={mats.decal} position={[-0.689, 0.02, 0.15]} rotation-y={-Math.PI / 2}>
+              <planeGeometry args={[0.6, 0.1125]} />
             </mesh>
-            {/* lens barrel + iridescent glass */}
-            <mesh material={dark} position={[0, 0, 1.3]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.3, 0.32, 0.06, 48]} />
+
+            {/* front: bezel, black glass, lens, IR illuminators, light sensor */}
+            <mesh geometry={geo.bezel} material={mats.graphite} />
+            <mesh material={mats.glass} position={[0, 0, 1.15]}>
+              <circleGeometry args={[0.495, 72]} />
             </mesh>
-            <mesh ref={lensRing} material={dark} position={[0, 0, 1.335]}>
-              <ringGeometry args={[0.215, 0.285, 48, 1, 0, Math.PI * 1.7]} />
+            <mesh geometry={geo.barrel} material={mats.metal} />
+            <mesh material={mats.pupil} position={[0, 0, 1.152]}>
+              <circleGeometry args={[0.2, 48]} />
             </mesh>
-            <mesh material={lens} position={[0, 0, 1.27]} scale={[1, 1, 0.55]}>
-              <sphereGeometry args={[0.21, 48, 32, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <mesh ref={lensRing} material={mats.ring} position={[0, 0, 1.2]}>
+              <ringGeometry args={[0.212, 0.232, 48, 1, 0, Math.PI * 1.7]} />
             </mesh>
-            {/* IR halo, visible at night */}
-            <sprite ref={halo} position={[0, 0, 1.42]} scale={[2.6, 2.6, 1]} visible={false}>
-              <spriteMaterial
-                map={glow}
-                transparent
-                opacity={0}
-                depthWrite={false}
-                blending={THREE.AdditiveBlending}
-                toneMapped={false}
-              />
-            </sprite>
-            {/* IR LEDs */}
-            {ledPositions.map(([x, y], i) => (
-              <mesh
-                key={i}
-                ref={i === 0 ? firstLed : undefined}
-                position={[x, y, 1.282]}
-                material={led}
-              >
-                <circleGeometry args={[0.026, 16]} />
-              </mesh>
+            <mesh material={mats.lens} position={[0, 0, 1.155]} scale={[1, 1, 0.5]}>
+              <sphereGeometry args={[0.17, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            </mesh>
+            <mesh material={mats.sensor} position={[0, 0.37, 1.153]}>
+              <circleGeometry args={[0.02, 20]} />
+            </mesh>
+            {[-IR_X, IR_X].map((x, side) => (
+              <group key={side} position={[x, 0, 1.152]}>
+                <mesh geometry={geo.irPanel} material={mats.panel} />
+                {IR_LEDS.map(([lx, ly], i) => (
+                  <mesh
+                    key={i}
+                    ref={side === 0 && i === 0 ? firstLed : undefined}
+                    material={mats.led}
+                    position={[lx, ly, 0.002]}
+                    scale={[1, 1, 0.55]}
+                  >
+                    <sphereGeometry args={[0.024, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+                  </mesh>
+                ))}
+              </group>
             ))}
+            {/* IR halos, visible at night */}
+            <group ref={halos} visible={false}>
+              {[-IR_X, IR_X].map((x) => (
+                <sprite key={x} position={[x, 0, 1.3]} scale={[1.7, 1.7, 1]}>
+                  <spriteMaterial
+                    map={glow}
+                    transparent
+                    opacity={0}
+                    depthWrite={false}
+                    blending={THREE.AdditiveBlending}
+                    toneMapped={false}
+                  />
+                </sprite>
+              ))}
+            </group>
           </group>
         </group>
       </group>
@@ -276,8 +423,8 @@ function Framing() {
   const size = useThree((s) => s.size)
   useEffect(() => {
     const wide = size.width / size.height > 1.4
-    camera.position.set(0, wide ? 1.15 : 0.2, 9)
-    camera.lookAt(0, wide ? 1.15 : 0, 0)
+    camera.position.set(0, wide ? 1.15 : 0.5, 9)
+    camera.lookAt(0, wide ? 1.15 : 0.42, 0)
     camera.updateProjectionMatrix()
   }, [camera, size])
   return null
@@ -343,7 +490,7 @@ export default function CameraScene({
       <Canvas
         frameloop={visible ? 'always' : 'never'}
         dpr={[1, coarse ? 1.5 : 1.75]}
-        camera={{ position: [0, 0.2, 9], fov: 30 }}
+        camera={{ position: [0, 0.5, 9], fov: 27 }}
         gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping
@@ -382,6 +529,14 @@ export default function CameraScene({
             color="#c9b8ff"
             position={[1.5, 1, 6]}
             scale={1.4}
+          />
+          {/* soft window behind the viewer: gives the black front glass its reflection */}
+          <Lightformer
+            form="rect"
+            intensity={0.9}
+            position={[-2.5, 2.5, 8]}
+            scale={[5, 1.6, 1]}
+            rotation-y={Math.PI}
           />
           <Lightformer
             form="rect"

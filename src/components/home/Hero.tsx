@@ -2,6 +2,9 @@
 import clsx from 'clsx'
 import { Moon, Sun } from 'lucide-react'
 import dynamic from 'next/dynamic'
+import Image from 'next/image'
+import posterDay from '@/assets/hero/camera-day.webp'
+import posterNight from '@/assets/hero/camera-night.webp'
 import Link from 'next/link'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { WhatsAppIcon } from '../icons'
@@ -10,75 +13,43 @@ import { whatsappUrl } from '@/lib/whatsapp'
 
 const CameraScene = dynamic(() => import('./CameraScene'), { ssr: false })
 
-type NetInfo = { saveData?: boolean; effectiveType?: string }
+type NetInfo = { saveData?: boolean }
 
 /**
- * The 3D camera (about 260 KB) loads only after the page itself has loaded and the browser is idle,
- * and not at all when the visitor saves data or is on a 2G connection. Until then a light drawing stands in.
+ * The 3D camera (about 260 KB) loads once the page itself is ready (or after 2.5 s at the latest),
+ * so it never competes with text and photos. With data saver on it is not loaded at all:
+ * the rendered photo of the same camera stays in its place.
  */
 function useDeferred3D() {
   const [ok, setOk] = useState(false)
   useEffect(() => {
     const net = (navigator as Navigator & { connection?: NetInfo }).connection
-    if (net?.saveData || /2g/.test(net?.effectiveType ?? '')) return
+    if (net?.saveData) return
+    let done = false
+    const go = () => {
+      if (done) return
+      done = true
+      setOk(true)
+    }
     const hasIdle = typeof window.requestIdleCallback === 'function'
     let idle = 0
-    let timer = 0
-    const go = () => {
-      if (hasIdle) idle = window.requestIdleCallback(() => setOk(true), { timeout: 1500 })
-      else timer = window.setTimeout(() => setOk(true), 200)
+    const onLoad = () => {
+      if (hasIdle) idle = window.requestIdleCallback(go, { timeout: 800 })
+      else go()
     }
-    if (document.readyState === 'complete') go()
-    else window.addEventListener('load', go, { once: true })
+    if (document.readyState === 'complete') onLoad()
+    else window.addEventListener('load', onLoad, { once: true })
+    const fallback = window.setTimeout(go, 2500)
     return () => {
-      window.removeEventListener('load', go)
+      done = true
+      window.removeEventListener('load', onLoad)
       if (hasIdle && idle) window.cancelIdleCallback(idle)
-      clearTimeout(timer)
+      clearTimeout(fallback)
     }
   }, [])
   return ok
 }
 
-/** Flat drawing of the same bullet camera: shown instantly, replaced by the 3D model when it is ready. */
-function CameraPoster({ night }: { night: boolean }) {
-  const leds = Array.from({ length: 12 }, (_, i) => {
-    const a = (i / 12) * Math.PI * 2
-    return [278 + Math.cos(a) * 33, 226 + Math.sin(a) * 37]
-  })
-  return (
-    <svg viewBox="0 0 400 360" className="absolute inset-0 m-auto h-full max-h-[420px] w-auto" aria-hidden>
-      <defs>
-        <linearGradient id="cp-body" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset=".55" stopColor="#e9edf1" />
-          <stop offset="1" stopColor="#c9d1da" />
-        </linearGradient>
-        <radialGradient id="cp-lens" cx=".4" cy=".35" r=".7">
-          <stop offset="0" stopColor="#3b4f68" />
-          <stop offset=".6" stopColor="#0d1424" />
-          <stop offset="1" stopColor="#04070c" />
-        </radialGradient>
-        <radialGradient id="cp-ir" cx=".5" cy=".5" r=".5">
-          <stop offset="0" stopColor="#ff3b44" stopOpacity=".55" />
-          <stop offset="1" stopColor="#ff3b44" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect x="182" y="0" width="36" height="128" rx="14" fill="url(#cp-body)" />
-      <circle cx="200" cy="138" r="30" fill="url(#cp-body)" />
-      <g transform="rotate(-14 230 226)">
-        <rect x="96" y="168" width="200" height="116" rx="42" fill="url(#cp-body)" />
-        <rect x="110" y="160" width="196" height="30" rx="14" fill="#f6f8fa" />
-      </g>
-      <ellipse cx="278" cy="226" rx="54" ry="60" fill="#0b1018" />
-      {night && <circle cx="278" cy="226" r="120" fill="url(#cp-ir)" />}
-      {leds.map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r="3.2" fill={night ? '#ff4d55' : '#5a1a1f'} />
-      ))}
-      <circle cx="278" cy="226" r="22" fill="url(#cp-lens)" />
-      <circle cx="271" cy="218" r="5" fill="#9fb4ff" opacity=".35" />
-    </svg>
-  )
-}
 
 const DAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб']
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -296,8 +267,29 @@ export function Hero({ title, text, whatsapp, stats, brands, productCount }: Pro
 
             {/* 3D camera */}
             <div className="relative row-start-1 lg:col-span-7 lg:col-start-6 lg:row-start-1">
-              <div className={clsx('absolute inset-0 transition-opacity duration-300', ready3d ? 'opacity-0' : 'opacity-100')}>
-                <CameraPoster night={night} />
+              {/* rendered photo of the same 3D camera: shows instantly, the live model replaces it */}
+              <div
+                className={clsx(
+                  'pointer-events-none absolute inset-0 select-none transition-opacity duration-300',
+                  ready3d ? 'opacity-0' : 'opacity-100',
+                )}
+                aria-hidden
+              >
+                <Image
+                  src={posterDay}
+                  alt=""
+                  priority
+                  sizes="(min-width: 1024px) 57vw, 125vw"
+                  className="absolute left-1/2 top-0 h-full w-auto max-w-none -translate-x-1/2"
+                />
+                {night && (
+                  <Image
+                    src={posterNight}
+                    alt=""
+                    sizes="(min-width: 1024px) 57vw, 125vw"
+                    className="absolute left-1/2 top-0 h-full w-auto max-w-none -translate-x-1/2 motion-safe:animate-[fade-in_.6s_ease-out_both]"
+                  />
+                )}
               </div>
               {show3d && (
                 <SceneBoundary>

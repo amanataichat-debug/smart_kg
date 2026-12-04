@@ -314,6 +314,11 @@ html:has(.mobile-menu.is-open) .menu-icon-close {
   70% { transform: scale(1.15); }
   100% { transform: scale(1); }
 }
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes rec-blink {
   0%, 55% { opacity: 1; }
   56%, 100% { opacity: 0.15; }

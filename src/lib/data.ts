@@ -6,6 +6,8 @@ import { cache } from 'react'
 import type { Category, Product, SiteSetting } from '@/payload-types'
 import { matches, toCatalogItem, type CatalogItem, type CatalogQuery } from './catalog'
 import type { CameraType, Feature, FormFactor } from './delta/classify'
+import { getCrop, type Crop } from './crop'
+import { firstImage, imageSrc } from './media'
 import { SITE_TAG } from './revalidate'
 
 export const getClient = cache(() => getPayload({ config }))
@@ -100,20 +102,66 @@ export async function getFeatured(limit = 8) {
   return picked
 }
 
-const coverOf = (items: CatalogItem[]) =>
-  items.find((p) => p.img && p.inStock && !p.kind && (p.mp ?? 0) >= 4) ?? items.find((p) => p.img && !p.kind) ?? null
+export type Cover = CatalogItem & { crop: Crop | null }
+
+/**
+ * Category cover: among the first in-stock cameras, the one whose photo shows the product with the most
+ * pixels (the sharpest once cropped), with the full-size photo and where the product sits inside it.
+ */
+async function coverOf(items: CatalogItem[]): Promise<Cover | null> {
+  // some series photos carry a big promo badge next to the camera
+  const clean = items.filter((p) => p.img && !p.kind && !/eco[\s-]*series/i.test(p.title))
+  let pool = clean.filter((p) => p.inStock && (p.mp ?? 0) >= 4).slice(0, 8)
+  if (!pool.length) pool = clean.slice(0, 8)
+  if (!pool.length) return null
+  const large = await largePhotos(pool.map((p) => p.id))
+  const measured = await Promise.all(
+    pool.map(async (p) => {
+      const img = large.get(String(p.id)) ?? p.img!
+      return { ...p, img, crop: await getCrop(img) }
+    }),
+  )
+  const area = (c: Cover) => (c.crop ? c.crop.w * c.crop.h : 0)
+  return measured.reduce((best, c) => (area(c) > area(best) ? c : best), measured[0])
+}
+
+async function largePhotos(ids: (number | string)[]) {
+  const map = new Map<string, string>()
+  try {
+    const payload = await getClient()
+    const res = await payload.find({
+      collection: 'products',
+      where: { id: { in: ids } },
+      depth: 1,
+      limit: ids.length,
+      pagination: false,
+      select: { images: true },
+    })
+    for (const d of res.docs) {
+      const src = imageSrc(firstImage(d.images), 'large')
+      if (src) map.set(String(d.id), src)
+    }
+  } catch {
+    // fall back to the card thumbnails
+  }
+  return map
+}
 
 export async function getCategoryStats() {
   const [all, categories] = await Promise.all([getCatalogItems(), getCategories()])
-  return categories.map((c) => {
-    const items = all.filter((p) => p.category === c.slug)
-    return {
-      category: c,
-      count: items.length,
-      minPrice: items.length ? Math.min(...items.map((p) => p.price)) : null,
-      cover: coverOf(items),
-    }
-  })
+  return Promise.all(
+    categories.map(async (c) => {
+      const items = all.filter((p) => p.category === c.slug)
+      // PTZ cameras have their own tile: show another shape here, so tiles don't look alike
+      const notPtz = items.filter((p) => p.form !== 'ptz')
+      return {
+        category: c,
+        count: items.length,
+        minPrice: items.length ? Math.min(...items.map((p) => p.price)) : null,
+        cover: await coverOf(notPtz.length ? notPtz : items),
+      }
+    }),
+  )
 }
 
 export async function getPtzStats() {
@@ -122,7 +170,7 @@ export async function getPtzStats() {
   return {
     count: items.length,
     minPrice: items.length ? Math.min(...items.map((p) => p.price)) : null,
-    cover: coverOf(items),
+    cover: await coverOf(items),
   }
 }
 
