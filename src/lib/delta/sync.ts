@@ -38,7 +38,9 @@ export type SyncResult = {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-const ctx = { skipRevalidate: true }
+// A fresh object per call: Payload and the storage plugin keep per-request state in `context`
+// (e.g. the file being uploaded), so sharing one object makes later uploads silently skip storage.
+const ctx = () => ({ skipRevalidate: true })
 
 async function fetchText(url: string, attempt = 1): Promise<string> {
   const res = await fetch(url, {
@@ -158,7 +160,7 @@ export async function syncDelta(payload: Payload, opts: SyncOptions = {}): Promi
       const created = await payload.create({
         collection: 'brands',
         data: { name: b.name, slug: b.slug },
-        context: ctx,
+        context: ctx(),
       })
       brandIds.set(b.slug, created.id)
     }
@@ -199,7 +201,7 @@ export async function syncDelta(payload: Payload, opts: SyncOptions = {}): Promi
                 collection: 'media',
                 data: { alt: details.title || item.title },
                 file,
-                context: ctx,
+                context: ctx(),
               })
               imageIds.push(media.id)
             } catch (e) {
@@ -235,13 +237,13 @@ export async function syncDelta(payload: Payload, opts: SyncOptions = {}): Promi
         }
 
         if (existing) {
-          await payload.update({ collection: 'products', id: existing.id, data, context: ctx })
+          await payload.update({ collection: 'products', id: existing.id, data, context: ctx() })
           result.updated++
         } else {
           await payload.create({
             collection: 'products',
             data: { ...data, title, slug: slugFromDeltaUrl(item.url) || undefined, generateSlug: false } as RequiredDataFromCollectionSlug<'products'>,
-            context: ctx,
+            context: ctx(),
           })
           result.created++
           log(`+ ${title}`)
@@ -262,7 +264,7 @@ export async function syncDelta(payload: Payload, opts: SyncOptions = {}): Promi
           data.price = price
           result.priceChanged++
         }
-        await payload.update({ collection: 'products', id: existing.id, data, context: ctx })
+        await payload.update({ collection: 'products', id: existing.id, data, context: ctx() })
         result.updated++
       }
     } catch (e) {
@@ -285,7 +287,7 @@ export async function syncDelta(payload: Payload, opts: SyncOptions = {}): Promi
           collection: 'products',
           id: p.id,
           data: { missingAtDelta: true, inStock: false },
-          context: ctx,
+          context: ctx(),
         })
         result.missing++
       }
@@ -293,7 +295,7 @@ export async function syncDelta(payload: Payload, opts: SyncOptions = {}): Promi
   }
 
   result.finishedAt = new Date().toISOString()
-  await payload.updateGlobal({ slug: 'site-settings', data: { lastSync: result }, context: ctx })
+  await payload.updateGlobal({ slug: 'site-settings', data: { lastSync: result }, context: ctx() })
   await revalidateSite()
   log(
     `Готово: найдено ${result.listed}, новых ${result.created}, обновлено ${result.updated}, цена изменилась у ${result.priceChanged}, пропало ${result.missing}, ждут загрузки ${result.detailsPending}, ошибок ${result.errors.length}`,
