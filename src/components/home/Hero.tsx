@@ -3,6 +3,7 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { WhatsAppIcon } from '../icons'
+import { SceneBoundary } from './SceneBoundary'
 import { whatsappUrl } from '@/lib/whatsapp'
 
 const CameraScene = dynamic(() => import('./CameraScene'), {
@@ -140,7 +141,9 @@ export function Hero({ title, text, whatsapp, stats, brands, productCount }: Pro
 
           {/* 3D camera */}
           <div className="relative row-start-1 lg:col-span-7 lg:col-start-6 lg:row-start-1">
-            <CameraScene className="absolute inset-0 lg:-inset-x-12" />
+            <SceneBoundary>
+              <CameraScene className="absolute inset-0 lg:-inset-x-12" />
+            </SceneBoundary>
           </div>
 
           {/* copy */}
