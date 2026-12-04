@@ -9,7 +9,7 @@ export default async function ContactsPage() {
   const s = await getSettings()
   return (
     <div className="pt-4">
-      <ContactBlock s={s} heading="Контакты" />
+      <ContactBlock s={s} heading="Контакты" asPageTitle />
     </div>
   )
 }

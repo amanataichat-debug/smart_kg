@@ -1,11 +1,11 @@
 import type { MetadataRoute } from 'next'
-import { getAllProducts } from '@/lib/data'
+import { getCatalogItems } from '@/lib/data'
 
 export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
-  const products = await getAllProducts()
+  const products = await getCatalogItems()
   return [
     { url: `${base}/`, priority: 1 },
     { url: `${base}/catalog`, priority: 0.9 },

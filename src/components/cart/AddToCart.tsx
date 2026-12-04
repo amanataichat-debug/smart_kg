@@ -19,9 +19,9 @@ export function AddToCartIcon({ item, className }: { item: Item; className?: str
         setTimeout(() => setDone(false), 1400)
       }}
       className={clsx(
-        'relative z-10 grid size-11 shrink-0 place-items-center rounded-full transition-colors',
+        'relative z-10 grid shrink-0 place-items-center rounded-full transition-[background-color,transform] duration-150 active:scale-90',
         done ? 'bg-wa text-white' : 'bg-lens text-housing hover:bg-[#1b2f45]',
-        className,
+        className ?? 'size-11',
       )}
       aria-label={done ? `${item.title} в корзине` : `Добавить в корзину: ${item.title}`}
     >

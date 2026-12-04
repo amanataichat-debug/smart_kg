@@ -2,7 +2,9 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { WhatsAppIcon } from '@/components/icons'
 import { InstallSteps } from '@/components/home/InstallSteps'
-import { getSettings } from '@/lib/data'
+import { LensPlanner } from '@/components/home/LensPlanner'
+import { lensGroup } from '@/lib/catalog'
+import { getCatalogItems, getSettings } from '@/lib/data'
 import { whatsappUrl } from '@/lib/whatsapp'
 
 export const metadata: Metadata = {
@@ -21,7 +23,12 @@ const INCLUDED = [
 ]
 
 export default async function MontazhPage() {
-  const s = await getSettings()
+  const [s, items] = await Promise.all([getSettings(), getCatalogItems()])
+  const lensCounts: Record<string, number> = {}
+  for (const p of items) {
+    const g = lensGroup(p.lens)
+    if (g) lensCounts[g] = (lensCounts[g] ?? 0) + 1
+  }
   return (
     <>
       <section className="container-x pb-20 pt-8 md:pb-28 md:pt-12">
@@ -51,7 +58,8 @@ export default async function MontazhPage() {
           </ul>
         </div>
       </section>
-      <InstallSteps whatsapp={s.whatsapp} compact />
+      <InstallSteps whatsapp={s.whatsapp} compact title="Как проходит монтаж" />
+      <LensPlanner counts={lensCounts} />
     </>
   )
 }

@@ -2,10 +2,10 @@
 import clsx from 'clsx'
 import Link from 'next/link'
 import { useState } from 'react'
-import type { Product } from '@/payload-types'
+import type { CatalogItem } from '@/lib/catalog'
 import { ProductCard } from '../catalog/ProductCard'
 
-type Scenario = { key: string; title: string; text: string; href: string; hint: string; total: number; items: Product[] }
+type Scenario = { key: string; title: string; text: string; href: string; hint: string; total: number; items: CatalogItem[] }
 
 export function Scenarios({ scenarios }: { scenarios: Scenario[] }) {
   const [active, setActive] = useState(scenarios[1]?.key ?? scenarios[0]?.key)

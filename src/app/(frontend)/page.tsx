@@ -1,14 +1,16 @@
 import Link from 'next/link'
 import { ProductCard } from '@/components/catalog/ProductCard'
 import { CategoryGrid } from '@/components/home/CategoryGrid'
+import { AlarmDemo } from '@/components/home/AlarmDemo'
 import { ContactBlock } from '@/components/home/ContactBlock'
 import { Hero } from '@/components/home/Hero'
 import { InstallSteps } from '@/components/home/InstallSteps'
+import { LensPlanner } from '@/components/home/LensPlanner'
 import { Scenarios } from '@/components/home/Scenarios'
-import type { Brand } from '@/payload-types'
+import { lensGroup } from '@/lib/catalog'
 import {
   SCENARIOS,
-  getAllProducts,
+  getCatalogItems,
   getCategoryStats,
   getFeatured,
   getPtzStats,
@@ -21,7 +23,7 @@ export const revalidate = 300
 export default async function HomePage() {
   const [s, all, catStats, ptz, featured, scenarioProducts] = await Promise.all([
     getSettings(),
-    getAllProducts(),
+    getCatalogItems(),
     getCategoryStats(),
     getPtzStats(),
     getFeatured(8),
@@ -30,11 +32,15 @@ export default async function HomePage() {
 
   const brandCounts = new Map<string, { name: string; slug: string; n: number }>()
   for (const p of all) {
-    const b = typeof p.brand === 'object' ? (p.brand as Brand | null) : null
-    if (!b?.slug) continue
-    const cur = brandCounts.get(b.slug) ?? { name: b.name, slug: b.slug, n: 0 }
+    if (!p.brand) continue
+    const cur = brandCounts.get(p.brand) ?? { name: p.brandName ?? p.brand, slug: p.brand, n: 0 }
     cur.n++
-    brandCounts.set(b.slug, cur)
+    brandCounts.set(p.brand, cur)
+  }
+  const lensCounts: Record<string, number> = {}
+  for (const p of all) {
+    const g = lensGroup(p.lens)
+    if (g) lensCounts[g] = (lensCounts[g] ?? 0) + 1
   }
   const brands = [...brandCounts.values()].sort((a, b) => b.n - a.n).map(({ name, slug }) => ({ name, slug }))
 
@@ -79,7 +85,9 @@ export default async function HomePage() {
         productCount={all.length}
       />
       {tiles.length > 0 && <CategoryGrid tiles={tiles} />}
+      <LensPlanner counts={lensCounts} />
       {scenarios.length > 0 && <Scenarios scenarios={scenarios} />}
+      <AlarmDemo whatsapp={s.whatsapp} />
       {featured.length > 0 && (
         <section className="container-x py-20 md:py-28" aria-labelledby="popular-title">
           <div className="flex items-end justify-between gap-6">

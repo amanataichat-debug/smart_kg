@@ -66,6 +66,114 @@
   img {
     max-width: 100%;
   }
+  body {
+    /* safety net: nothing may widen the page sideways on phones */
+    overflow-x: clip;
+  }
+  button,
+  a,
+  [role='button'] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
+
+/* ---------- mobile menu: native popover, works before scripts load ---------- */
+.mobile-menu {
+  position: fixed;
+  inset: 64px 0 0 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-housing);
+  color: var(--color-lens);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition:
+    opacity 0.2s var(--ease-out-quart),
+    transform 0.28s var(--ease-out-quart),
+    overlay 0.28s allow-discrete,
+    display 0.28s allow-discrete;
+}
+@media (min-width: 768px) {
+  .mobile-menu {
+    inset-block-start: 72px;
+  }
+}
+.mobile-menu::backdrop {
+  background: transparent;
+}
+.mobile-menu:popover-open {
+  opacity: 1;
+  transform: none;
+}
+.mobile-menu.is-open {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  .mobile-menu:popover-open {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@supports not selector(:popover-open) {
+  .mobile-menu:not(.is-open) {
+    display: none;
+  }
+}
+.mobile-menu-link {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.3s var(--ease-out-quart),
+    transform 0.45s var(--ease-out-quart);
+  transition-delay: calc(var(--i, 0) * 35ms + 30ms);
+}
+.mobile-menu:popover-open .mobile-menu-link {
+  opacity: 1;
+  transform: none;
+}
+.mobile-menu.is-open .mobile-menu-link {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  .mobile-menu:popover-open .mobile-menu-link {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.menu-icon-close {
+  display: none;
+}
+html:has(.mobile-menu:popover-open) {
+  overflow: hidden;
+}
+html:has(.mobile-menu:popover-open) .menu-icon-open {
+  display: none;
+}
+html:has(.mobile-menu:popover-open) .menu-icon-close {
+  display: block;
+}
+html:has(.mobile-menu:popover-open) .site-header {
+  background: var(--color-housing);
+  color: var(--color-lens);
+}
+html:has(.mobile-menu.is-open) {
+  overflow: hidden;
+}
+html:has(.mobile-menu.is-open) .menu-icon-open {
+  display: none;
+}
+html:has(.mobile-menu.is-open) .menu-icon-close {
+  display: block;
 }
 
 @layer components {
@@ -162,6 +270,9 @@
     line-height: 1.4;
     color: var(--color-steel);
     white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .price {
@@ -218,4 +329,105 @@
 @keyframes line-up {
   from { transform: translateY(105%); }
   to { transform: none; }
+}
+
+/* ---------- hero night (IR) mode ---------- */
+.night-vision {
+  background:
+    radial-gradient(ellipse at 62% 38%, transparent 35%, rgba(0, 0, 0, 0.5) 100%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 3px);
+  overflow: hidden;
+}
+.night-vision::after {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.1;
+}
+html[data-hero-night='1'] .night-vision::after {
+  animation: grain 0.6s steps(3) infinite;
+}
+html[data-hero-night='1'] .site-header:not(.is-scrolled) {
+  background: var(--color-night);
+  color: #fff;
+}
+html[data-hero-night='1']:has(.mobile-menu:popover-open) .site-header {
+  background: var(--color-housing);
+  color: var(--color-lens);
+}
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  33% { transform: translate(-6%, 4%); }
+  66% { transform: translate(5%, -5%); }
+  100% { transform: translate(-3%, 7%); }
+}
+
+/* ---------- alarm demo: phone with camera views ---------- */
+.cctv-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px);
+}
+.cctv-walk {
+  animation: cctv-walk 5.6s linear forwards;
+}
+.cctv-bob {
+  animation: cctv-bob 0.42s ease-in-out infinite alternate;
+}
+.cctv-leg-a,
+.cctv-leg-b {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: cctv-leg 0.42s ease-in-out infinite alternate;
+}
+.cctv-leg-b {
+  animation-direction: alternate-reverse;
+}
+.cctv-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: cctv-sway 4s ease-in-out infinite alternate;
+}
+[data-play='off'] .cctv-walk,
+[data-play='off'] .cctv-bob,
+[data-play='off'] .cctv-leg-a,
+[data-play='off'] .cctv-leg-b,
+[data-play='off'] .cctv-sway,
+[data-play='off'] .cctv-tile * {
+  animation-play-state: paused;
+}
+.alarm-edge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 59, 68, 0.85),
+    inset 0 0 36px rgba(255, 59, 68, 0.35);
+  animation: alarm-pulse 0.9s ease-in-out infinite alternate;
+}
+@keyframes cctv-walk {
+  from { transform: translate(-14px, 88px); }
+  to { transform: translate(176px, 88px); }
+}
+@keyframes cctv-bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-1.2px); }
+}
+@keyframes cctv-leg {
+  from { transform: rotate(-20deg); }
+  to { transform: rotate(20deg); }
+}
+@keyframes cctv-sway {
+  from { transform: rotate(-1.5deg); }
+  to { transform: rotate(1.5deg); }
+}
+@keyframes alarm-pulse {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
 }

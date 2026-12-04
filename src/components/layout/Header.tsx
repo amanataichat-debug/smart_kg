@@ -16,33 +16,41 @@ const NAV = [
   { href: '/contacts', label: 'Контакты' },
 ]
 
+const MENU_ID = 'mobile-menu'
+const supportsPopover = () => typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype
+
+/** Closes the mobile menu (native popover, or the class fallback for older browsers). */
+function closeMenu() {
+  const el = document.getElementById(MENU_ID)
+  if (!el) return
+  if (supportsPopover()) {
+    if (el.matches(':popover-open')) el.hidePopover()
+  } else el.classList.remove('is-open')
+}
+
 export function Header({ phone, whatsapp, siteName }: { phone?: string | null; whatsapp?: string | null; siteName: string }) {
   const { count, ready } = useCart()
   const [scrolled, setScrolled] = useState(false)
   const pathname = usePathname()
 
-  // open state is tied to the page it was opened on, so navigating closes it
-  const [openOn, setOpenOn] = useState<string | null>(null)
-  const open = openOn === pathname
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8)
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
-  useEffect(() => {
-    document.documentElement.style.overflow = open ? 'hidden' : ''
-  }, [open])
+  // a page change always closes the menu
+  useEffect(() => closeMenu(), [pathname])
 
   return (
     <header
       className={clsx(
-        'sticky top-0 z-40 transition-[background-color,box-shadow] duration-300',
-        scrolled || open ? 'bg-housing/85 shadow-[0_1px_0_var(--color-line)] backdrop-blur-xl' : 'bg-transparent',
+        'site-header sticky top-0 z-40 transition-[background-color,box-shadow,color] duration-300',
+        scrolled ? 'is-scrolled bg-housing/95 shadow-[0_1px_0_var(--color-line)] md:bg-housing/85 md:backdrop-blur-xl' : 'bg-transparent',
       )}
     >
       <div className="container-x flex h-16 items-center gap-6 md:h-[72px]">
-        <Link href="/" className="flex items-center gap-2.5" aria-label={`${siteName} — на главную`}>
+        <Link href="/" className="flex items-center gap-2.5" aria-label={`${siteName}: на главную`}>
           <LogoMark className="size-8" />
           <span className="display text-[21px] font-[640]">{siteName}</span>
         </Link>
@@ -53,8 +61,8 @@ export function Header({ phone, whatsapp, siteName }: { phone?: string | null; w
               key={n.href}
               href={n.href}
               className={clsx(
-                'rounded-full px-4 py-2 text-[15px] transition-colors hover:bg-panel',
-                pathname === n.href.split('?')[0] && !n.href.includes('?') && 'bg-panel font-[560]',
+                'rounded-full px-4 py-2 text-[15px] transition-colors hover:bg-panel hover:text-lens',
+                pathname === n.href.split('?')[0] && !n.href.includes('?') && 'bg-panel font-[560] text-lens',
               )}
             >
               {n.label}
@@ -82,7 +90,7 @@ export function Header({ phone, whatsapp, siteName }: { phone?: string | null; w
           )}
           <Link
             href="/cart"
-            className="relative grid size-11 place-items-center rounded-full bg-panel transition-colors hover:bg-lens hover:text-housing"
+            className="relative grid size-11 place-items-center rounded-full bg-panel text-lens transition-[background-color,color,transform] duration-150 hover:bg-lens hover:text-housing active:scale-90"
             aria-label={`Корзина${count ? `, товаров: ${count}` : ''}`}
           >
             <ShoppingBag className="size-5" aria-hidden />
@@ -95,34 +103,39 @@ export function Header({ phone, whatsapp, siteName }: { phone?: string | null; w
               </span>
             )}
           </Link>
+          {/* native popover: opens on the first tap, even before the page scripts have loaded */}
           <button
             type="button"
-            className="grid size-11 place-items-center rounded-full bg-panel lg:hidden"
-            onClick={() => setOpenOn(open ? null : pathname)}
-            aria-expanded={open}
-            aria-controls="mobile-menu"
-            aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
+            popoverTarget={MENU_ID}
+            onClick={(e) => {
+              if (supportsPopover()) return
+              e.preventDefault()
+              document.getElementById(MENU_ID)?.classList.toggle('is-open')
+            }}
+            className="menu-toggle grid size-11 place-items-center rounded-full bg-panel text-lens transition-transform duration-150 active:scale-90 lg:hidden"
+            aria-controls={MENU_ID}
+            aria-label="Меню"
           >
-            {open ? <X className="size-5" /> : <Menu className="size-5" />}
+            <Menu className="menu-icon-open size-5" aria-hidden />
+            <X className="menu-icon-close size-5" aria-hidden />
           </button>
         </div>
       </div>
 
-      <div
-        id="mobile-menu"
-        data-lenis-prevent
-        className={clsx(
-          'fixed inset-x-0 bottom-0 top-16 z-30 overflow-y-auto bg-housing transition-[opacity,visibility] duration-200 lg:hidden',
-          open ? 'visible opacity-100' : 'invisible opacity-0',
-        )}
-      >
-        <nav className="container-x flex flex-col pt-4" aria-label="Мобильное меню">
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className="display border-b border-line py-5 text-[32px] font-[600]">
+      <div id={MENU_ID} popover="auto" data-lenis-prevent className="mobile-menu lg:hidden">
+        <nav className="container-x flex flex-col pb-10 pt-2" aria-label="Мобильное меню">
+          {NAV.map((n, i) => (
+            <Link
+              key={n.href}
+              href={n.href}
+              onClick={closeMenu}
+              className="mobile-menu-link display border-b border-line py-5 text-[30px] font-[600] active:text-steel"
+              style={{ '--i': i } as React.CSSProperties}
+            >
               {n.label}
             </Link>
           ))}
-          <div className="mt-8 flex flex-col gap-3">
+          <div className="mobile-menu-link mt-8 flex flex-col gap-3" style={{ '--i': NAV.length } as React.CSSProperties}>
             {whatsapp && (
               <a href={whatsappUrl(whatsapp)} target="_blank" rel="noopener" className="btn btn-wa">
                 <WhatsAppIcon /> Написать в WhatsApp

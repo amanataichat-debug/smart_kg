@@ -1,26 +1,20 @@
 import { Clock, MapPin, Phone } from 'lucide-react'
 import type { SiteSetting } from '@/payload-types'
 import { WhatsAppIcon } from '../icons'
+import { MapCard } from './MapCard'
 import { telHref } from '@/lib/format'
 import { whatsappUrl } from '@/lib/whatsapp'
 
-export function MapEmbed({ s, className = '' }: { s: SiteSetting; className?: string }) {
-  const lat = s.lat ?? 42.8746
-  const lng = s.lng ?? 74.5698
-  return (
-    <div className={`relative overflow-hidden rounded-[var(--radius-photo)] bg-[#dfe4ea] ${className}`}>
-      <iframe
-        title={`Карта: ${s.address ?? ''}`}
-        src={`https://maps.google.com/maps?q=${lat},${lng}&z=16&hl=ru&output=embed`}
-        className="absolute inset-0 size-full border-0 [filter:grayscale(.45)_contrast(1.05)]"
-        loading="lazy"
-        referrerPolicy="no-referrer-when-downgrade"
-      />
-    </div>
-  )
-}
-
-export function ContactBlock({ s, heading = 'Приезжайте посмотреть камеры вживую' }: { s: SiteSetting; heading?: string }) {
+export function ContactBlock({
+  s,
+  heading = 'Приезжайте посмотреть камеры вживую',
+  asPageTitle = false,
+}: {
+  s: SiteSetting
+  heading?: string
+  asPageTitle?: boolean
+}) {
+  const H = asPageTitle ? 'h1' : 'h2'
   const links = [
     { href: s.link2gis, label: '2ГИС' },
     { href: s.linkGoogle, label: 'Google Maps' },
@@ -30,7 +24,9 @@ export function ContactBlock({ s, heading = 'Приезжайте посмотр
     <section className="container-x py-20 md:py-28" aria-labelledby="contact-title">
       <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
         <div>
-          <h2 id="contact-title" className="display text-[36px] font-[640] md:text-[52px]">{heading}</h2>
+          <H id="contact-title" className="display text-[36px] font-[640] md:text-[52px]">
+            {heading}
+          </H>
           <ul className="mt-8 space-y-5 text-[17px]">
             {s.address && (
               <li className="flex gap-4">
@@ -76,7 +72,14 @@ export function ContactBlock({ s, heading = 'Приезжайте посмотр
             </a>
           )}
         </div>
-        <MapEmbed s={s} className="min-h-[340px] lg:min-h-[480px]" />
+        <MapCard
+          lat={s.lat ?? 42.8746}
+          lng={s.lng ?? 74.5698}
+          address={s.address}
+          link2gis={s.link2gis}
+          linkGoogle={s.linkGoogle}
+          className="min-h-[340px] lg:min-h-[480px]"
+        />
       </div>
     </section>
   )

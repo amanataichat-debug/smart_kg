@@ -7,15 +7,21 @@ import { Gallery, type GalleryItem } from '@/components/catalog/Gallery'
 import { ProductCard } from '@/components/catalog/ProductCard'
 import type { Brand, Category, Media } from '@/payload-types'
 import { CAMERA_TYPE_LABELS, FEATURE_LABELS, FORM_FACTOR_LABELS, type CameraType, type Feature, type FormFactor } from '@/lib/delta/classify'
-import { getProduct, getSettings, getSimilar } from '@/lib/data'
+import { accessoryKind } from '@/lib/catalog'
+import { getCatalogItems, getProduct, getSettings, getSimilar } from '@/lib/data'
 import { formatPrice, telHref } from '@/lib/format'
 import { imageSrc, isMedia } from '@/lib/media'
 
 export const revalidate = 300
 
-// render each camera page on first visit, then serve it from cache (refreshed by admin edits and the nightly import)
+// every camera page is built ahead of time, so the first visit is as fast as the next; new cameras render on first visit
 export async function generateStaticParams() {
-  return []
+  try {
+    const items = await getCatalogItems()
+    return items.map((p) => ({ slug: p.slug }))
+  } catch {
+    return []
+  }
 }
 
 type Props = { params: Promise<{ slug: string }> }
@@ -51,8 +57,9 @@ export default async function ProductPage({ params }: Props) {
   const yt = youtubeId(p.videoUrl)
   if (yt) gallery.push({ kind: 'youtube', id: yt })
 
+  const kind = accessoryKind(p.title)
   const keySpecs = [
-    p.cameraType && { k: 'Тип', v: CAMERA_TYPE_LABELS[p.cameraType as CameraType] },
+    kind ? { k: 'Тип', v: kind } : p.cameraType && { k: 'Тип', v: CAMERA_TYPE_LABELS[p.cameraType as CameraType] },
     p.formFactor && p.formFactor !== 'other' && { k: 'Корпус', v: FORM_FACTOR_LABELS[p.formFactor as FormFactor] },
     p.megapixels && { k: 'Разрешение', v: `${p.megapixels} Мп` },
     p.lens && { k: 'Объектив', v: p.lens },
@@ -123,9 +130,22 @@ export default async function ProductPage({ params }: Props) {
             </div>
 
             {keySpecs.length > 0 && (
-              <dl className="mt-7 grid grid-cols-2 gap-px overflow-hidden rounded-[16px] bg-line sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
-                {keySpecs.map((k) => (
-                  <div key={k.k} className="bg-panel px-4 py-3">
+              <dl
+                className={`mt-7 grid gap-px overflow-hidden rounded-[16px] bg-line ${
+                  {
+                    1: 'grid-cols-1',
+                    2: 'grid-cols-2',
+                    3: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-2 xl:grid-cols-3',
+                    4: 'grid-cols-2 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4',
+                  }[keySpecs.length]
+                }`}
+              >
+                {keySpecs.map((k, i) => (
+                  <div
+                    key={k.k}
+                    // with three cells in a two-column grid the last one takes the full row, so no empty grey cell is left
+                    className={`min-w-0 bg-panel px-4 py-3 ${keySpecs.length === 3 && i === 2 ? 'col-span-2 sm:col-span-1 md:col-span-2 xl:col-span-1' : ''}`}
+                  >
                     <dt className="text-[13px] text-steel">{k.k}</dt>
                     <dd className="mt-0.5 text-[15px] font-[560] leading-snug">{k.v}</dd>
                   </div>

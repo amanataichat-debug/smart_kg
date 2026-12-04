@@ -8,13 +8,21 @@ const STEPS = [
   { title: 'Просмотр с телефона', text: 'Подключаем приложение и показываем, как смотреть камеры и архив из любой точки.' },
 ]
 
-export function InstallSteps({ whatsapp, compact = false }: { whatsapp?: string | null; compact?: boolean }) {
+export function InstallSteps({
+  whatsapp,
+  compact = false,
+  title = 'Монтаж под ключ',
+}: {
+  whatsapp?: string | null
+  compact?: boolean
+  title?: string
+}) {
   return (
     <section className="bg-night py-20 text-mist md:py-28" aria-labelledby="install-title">
       <div className="container-x">
         <div className="grid gap-6 lg:grid-cols-2 lg:items-end">
           <h2 id="install-title" className="display text-[36px] font-[640] text-white md:text-[56px]">
-            Монтаж под ключ
+            {title}
           </h2>
           <p className="max-w-[46ch] text-[17px] text-mist/70 lg:justify-self-end">
             Ставим камеры, которые продаём: в Бишкеке, Чуйской области и по всему Кыргызстану. Гарантия на работу —
