@@ -1,0 +1,10 @@
+# not uploaded by `vercel deploy`: local data, secrets and build output
+node_modules
+.next
+media
+*.db
+*.db-*
+.env*
+!.env.example
+tsconfig.tsbuildinfo
+.vscode

@@ -1,5 +1,7 @@
 # Smart KG — сайт камер видеонаблюдения
 
+Сайт: https://smart-kg.vercel.app · админка: https://smart-kg.vercel.app/admin
+
 Каталог камер видеонаблюдения с ценами и описаниями из раздела видеокамер [Delta.kg](https://www.delta.kg/?razdel=1), заказом в WhatsApp и админкой для сотрудников.
 
 - **Сайт:** Next.js 16 + React 19, Tailwind CSS 4, 3D-камера на главной (three.js), плавная прокрутка (Lenis).
@@ -117,8 +119,10 @@ npm run dev
 Локально (SQLite) база подстраивается сама. Для Postgres после изменения полей создайте миграцию и закоммитьте её:
 
 ```bash
-DATABASE_URL=postgresql://… npx payload migrate:create
+DATABASE_URL=postgresql://… BLOB_READ_WRITE_TOKEN=vercel_blob_rw_abc123_dummy npx payload migrate:create
 ```
+
+`BLOB_READ_WRITE_TOKEN` здесь может быть любым значением такого вида: он нужен, чтобы в миграцию попали служебные поля хранилища фото.
 
 На Vercel она применится при следующем деплое.
 

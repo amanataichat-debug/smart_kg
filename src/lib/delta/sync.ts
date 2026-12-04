@@ -174,7 +174,9 @@ export async function syncDelta(payload: Payload, opts: SyncOptions = {}): Promi
       ).docs[0]
 
       const price = item.price ? computePrice(item.price, markup, roundTo) : undefined
-      const needsDetails = !existing || !existing.specs?.length
+      // new, never fully loaded, or left without photos (e.g. an upload failed) — unless staff locked the content
+      const needsDetails =
+        !existing || !existing.specs?.length || (!existing.lockContent && !(existing.images as unknown[] | undefined)?.length)
 
       if (needsDetails && detailsFetched >= maxDetails) {
         result.detailsPending++
