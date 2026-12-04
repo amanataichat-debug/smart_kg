@@ -1,0 +1,3 @@
+{
+  "crons": [{ "path": "/api/delta-sync", "schedule": "0 21 * * *" }]
+}
