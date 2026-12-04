@@ -174,9 +174,9 @@ export async function syncDelta(payload: Payload, opts: SyncOptions = {}): Promi
       ).docs[0]
 
       const price = item.price ? computePrice(item.price, markup, roundTo) : undefined
-      // new, never fully loaded, or left without photos (e.g. an upload failed) — unless staff locked the content
-      const needsDetails =
-        !existing || !existing.specs?.length || (!existing.lockContent && !(existing.images as unknown[] | undefined)?.length)
+      // new, or left without photos (e.g. an upload failed) — unless staff locked the content.
+      // (Not "no specs": some Delta pages have none, and re-reading them every run would eat the batch.)
+      const needsDetails = !existing || (!existing.lockContent && !(existing.images as unknown[] | undefined)?.length)
 
       if (needsDetails && detailsFetched >= maxDetails) {
         result.detailsPending++
